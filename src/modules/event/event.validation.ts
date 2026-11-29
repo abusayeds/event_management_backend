@@ -293,6 +293,13 @@ const getEventsByFamilyRelationValidationSchema = z.object({
   }),
 });
 
+const getEventsByFamilyMemberValidationSchema = z.object({
+  query: z.object({
+    userId: z.string().uuid({ message: 'userId must be a valid id.' }),
+    ...feedListQueryFields,
+  }),
+});
+
 const getEventByIdValidationSchema = z.object({
   params: eventIdParamsValidationSchema,
 });
@@ -398,6 +405,7 @@ export const EventValidation = {
   getMyCreatedEventsValidationSchema,
   searchHomeScreenEventsValidationSchema,
   getEventsByFamilyRelationValidationSchema,
+  getEventsByFamilyMemberValidationSchema,
   getEventByIdValidationSchema,
   getEventEditLogByIdValidationSchema,
   getEventEditLogsByEventIdValidationSchema,

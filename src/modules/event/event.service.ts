@@ -268,6 +268,23 @@ const getEventsByFamilyRelation = async (
   return EventRepository.getPublishedEventsByCreatorIds(creatorIds, filters, options);
 };
 
+// Events of ONE specific family member (or the viewer themselves). Unlike the
+// relationship feed, this is keyed on the member's userId, so it stays correct
+// when the viewer belongs to several families and a relationship label (e.g.
+// "Spouse") maps to more than one person.
+const getEventsByFamilyMember = async (
+  viewerId: string,
+  memberUserId: string,
+  filters: IFeedListFilters | undefined,
+  options: PaginationOptions
+) => {
+  const allowed = await FamilyMemberRepository.areUsersInSameFamily(viewerId, memberUserId);
+  if (!allowed) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'This user is not in your family.');
+  }
+  return EventRepository.getPublishedEventsByCreatorIds([memberUserId], filters, options);
+};
+
 const getMyCreatedEvents = async (
   creatorId: string,
   filters: IFeedListFilters | undefined,
@@ -603,6 +620,7 @@ export const EventService = {
   getHistoryEvents,
   searchHomeScreenEvents,
   getEventsByFamilyRelation,
+  getEventsByFamilyMember,
   getMyCreatedEvents,
   getEventById,
   getEventEditLogById,

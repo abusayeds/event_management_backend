@@ -182,6 +182,33 @@ const getEventsByFamilyRelation = asyncHandler(async (req: AuthenticatedRequest,
   });
 });
 
+// GET /events/feed/by-family-member
+const getEventsByFamilyMember = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const viewerId = req.user!.userId;
+  const memberUserId = req.query.userId as string;
+
+  if (!memberUserId) {
+    throw new ApiError(StatusCodes.BAD_REQUEST, 'userId query parameter is required.');
+  }
+
+  const filters = pickFeedListFilters(req);
+  const options = pick(req.query, ['page', 'limit', 'sortBy', 'sortOrder']);
+  const result = await EventService.getEventsByFamilyMember(
+    viewerId,
+    memberUserId,
+    filters,
+    options
+  );
+
+  apiResponse(res, {
+    success: true,
+    statusCode: StatusCodes.OK,
+    message: 'Events fetched successfully.',
+    data: result.data,
+    meta: result.meta,
+  });
+});
+
 // GET /events/:eventId
 const getEventById = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
   const role = req.user!.role as UserRole;
@@ -307,6 +334,7 @@ export const EventController = {
   getHistoryEvents,
   searchHomeScreenEvents,
   getEventsByFamilyRelation,
+  getEventsByFamilyMember,
   getMyCreatedEvents,
   getEventById,
   getEventEditLogById,

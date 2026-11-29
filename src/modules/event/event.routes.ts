@@ -45,6 +45,14 @@ router.get(
   EventController.getEventsByFamilyRelation
 );
 
+// Events of one specific family member, keyed on their userId (point 1).
+router.get(
+  '/feed/by-family-member',
+  asUser,
+  validateRequest(EventValidation.getEventsByFamilyMemberValidationSchema),
+  EventController.getEventsByFamilyMember
+);
+
 router.get(
   '/feed/mine',
   asUser,
