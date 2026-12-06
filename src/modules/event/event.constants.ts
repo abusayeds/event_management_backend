@@ -29,6 +29,8 @@ export const SCHEDULE_COMPETITION_LEVEL_SET = new Set<string>(SCHEDULE_COMPETITI
  * `EventGroup.valueLabel`.
  */
 export const GROUP_CRITERIA_PRESETS = [
+  // "All": open to everyone. Stored as Default with valueLabel "All".
+  { criteria: 'Default', label: 'All', min: null, max: null },
   { criteria: 'Default', label: 'Default', min: null, max: null },
 
   { criteria: 'Age', label: '6-12', min: 6, max: 12 },
