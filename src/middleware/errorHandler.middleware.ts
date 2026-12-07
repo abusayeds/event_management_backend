@@ -5,6 +5,63 @@ import logger from '../config/logger';
 import ApiError from '../utils/apiError';
 import { buildCombinedMessage, formatZodField, formatZodMessage } from '../utils/zodErrorFormatter';
 
+// Readable names for unique fields, used in "already in use" messages.
+const UNIQUE_FIELD_LABELS: Record<string, string> = {
+  email: 'email address',
+  username: 'username',
+  accountId: 'account ID',
+  name: 'name',
+  programName: 'skill',
+  sessionLevel: 'session',
+};
+
+// Field names of a unique constraint error. Prisma puts them in meta.target,
+// or (with a driver adapter) in meta.driverAdapterError.cause.constraint.fields.
+const uniqueFields = (error: { meta?: unknown; message?: string }): string[] => {
+  const meta = (error.meta ?? {}) as Record<string, any>;
+  const target = meta.target ?? meta.driverAdapterError?.cause?.constraint?.fields;
+  if (Array.isArray(target)) return target.map(String);
+  if (typeof target === 'string') return [target];
+  const match = /fields: (([^)]*))/.exec(error.message ?? '');
+  return match ? match[1].split(',').map(f => f.replace(/[`"s]/g, '')) : [];
+};
+
+const friendlyPrismaError = (error: { code?: string; meta?: unknown; message?: string }) => {
+  switch (error.code) {
+    case 'P2002': {
+      const field = uniqueFields(error)
+        .map(f => UNIQUE_FIELD_LABELS[f])
+        .find(Boolean);
+      return {
+        statusCode: StatusCodes.CONFLICT,
+        message: field
+          ? `This ${field} is already in use. Please use a different one.`
+          : 'This information is already in use. Please use a different value.',
+      };
+    }
+    case 'P2025':
+      return {
+        statusCode: StatusCodes.NOT_FOUND,
+        message: 'The item you are looking for was not found. It may have been removed.',
+      };
+    case 'P2003':
+      return {
+        statusCode: StatusCodes.BAD_REQUEST,
+        message: 'Something you selected no longer exists. Please refresh and try again.',
+      };
+    case 'P2000':
+      return {
+        statusCode: StatusCodes.BAD_REQUEST,
+        message: 'One of the values is too long. Please shorten it and try again.',
+      };
+    default:
+      return {
+        statusCode: StatusCodes.BAD_REQUEST,
+        message: 'We could not save your changes. Please check your details and try again.',
+      };
+  }
+};
+
 const globalErrorHandler: ErrorRequestHandler = (
   error,
   req: Request,
@@ -42,15 +99,18 @@ const globalErrorHandler: ErrorRequestHandler = (
   }
   // Handle Prisma errors
   else if (error.name === 'PrismaClientKnownRequestError') {
-    statusCode = StatusCodes.BAD_REQUEST;
-    const prismaError = error as { code?: string; meta?: unknown };
-    message = `Database operation failed (code: ${prismaError.code ?? 'unknown'})`;
-    if (statusCode >= 500) {
-      logger.error('Prisma known error', { code: prismaError.code, meta: prismaError.meta });
-    }
+    const prismaError = error as { code?: string; meta?: unknown; message?: string };
+    ({ statusCode, message } = friendlyPrismaError(prismaError));
+    // The user sees a plain message; the details stay in the log.
+    logger.warn('Prisma known error', {
+      code: prismaError.code,
+      meta: prismaError.meta,
+      url: req.originalUrl,
+      method: req.method,
+    });
   } else if (error.name === 'PrismaClientUnknownRequestError') {
     statusCode = StatusCodes.INTERNAL_SERVER_ERROR;
-    message = 'Database error occurred';
+    message = 'We could not save your changes right now. Please try again.';
   }
   // Handle network errors
   else if (error.name === 'FetchError') {

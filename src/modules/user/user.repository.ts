@@ -184,23 +184,43 @@ const updateUserById = async (id: string, data: IUpdateUserPayload) => {
 
 const findOrCreateProgramByName = async (name: string) => {
   const normalizedName = name.trim();
-  const existing = await database.program.findFirst({
-    where: {
-      name: { equals: normalizedName, mode: 'insensitive' },
-      isDeleted: false,
-    },
-    select: { id: true, name: true },
-  });
+  // Look at deleted programs too: program names are unique, so creating a
+  // program whose name belongs to a soft-deleted one fails (P2002).
+  const findByName = () =>
+    database.program.findMany({
+      where: { name: { equals: normalizedName, mode: 'insensitive' } },
+      select: { id: true, name: true, isDeleted: true },
+      orderBy: { isDeleted: 'asc' }, // active ones first
+    });
+
+  const reuse = async (matches: Awaited<ReturnType<typeof findByName>>) => {
+    const match = matches[0];
+    if (!match) return null;
+    if (match.isDeleted) {
+      // A user listed it as a skill, so bring the program back.
+      await database.program.update({ where: { id: match.id }, data: { isDeleted: false } });
+    }
+    return { id: match.id, name: match.name };
+  };
+
+  const existing = await reuse(await findByName());
   if (existing) {
     return existing;
   }
 
-  return database.program.create({
-    data: {
-      name: normalizedName,
-    },
-    select: { id: true, name: true },
-  });
+  try {
+    return await database.program.create({
+      data: { name: normalizedName },
+      select: { id: true, name: true },
+    });
+  } catch (error) {
+    // Another request created the same name at the same moment.
+    if ((error as { code?: string })?.code === 'P2002') {
+      const created = await reuse(await findByName());
+      if (created) return created;
+    }
+    throw error;
+  }
 };
 
 const getProgramById = async (id: string) => {
