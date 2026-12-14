@@ -287,9 +287,64 @@ async function schedulesByEventIdMap(eventIds: string[]) {
   return map;
 }
 
+/** Same shape as the event detail's `previousEvents`. */
+type PreviousEventListItem = {
+  id: string;
+  recordName: string;
+  eventName: string;
+  date: string;
+};
+
+/**
+ * Previous events + achievements the creator attached to each event
+ * ("History" on the app's event cards). The app shows them only on the
+ * viewer's own events, so a card never shows someone else's ranks.
+ */
+async function previousEventsByEventIdMap(eventIds: string[]) {
+  const map = new Map<string, PreviousEventListItem[]>();
+  if (!eventIds.length) return map;
+  const rows = await database.eventPreviousRecord.findMany({
+    where: { eventId: { in: eventIds } },
+    select: {
+      eventId: true,
+      recordName: true,
+      previousEvent: {
+        select: {
+          id: true,
+          eventName: true,
+          createdAt: true,
+          schedule: { select: { registrationDate: true, deadline: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' as const },
+  });
+  for (const r of rows) {
+    const date =
+      r.previousEvent.schedule?.deadline ??
+      r.previousEvent.schedule?.registrationDate ??
+      r.previousEvent.createdAt;
+    const arr = map.get(r.eventId) ?? [];
+    arr.push({
+      id: r.previousEvent.id,
+      recordName: r.recordName,
+      eventName: r.previousEvent.eventName,
+      date: new Date(date).toISOString(),
+    });
+    map.set(r.eventId, arr);
+  }
+  return map;
+}
+
 export async function attachActiveSchedules<T extends { id: string }>(events: T[]) {
-  const map = await schedulesByEventIdMap(events.map(e => e.id));
+  const ids = events.map(e => e.id);
+  const [map, previousMap] = await Promise.all([
+    schedulesByEventIdMap(ids),
+    previousEventsByEventIdMap(ids),
+  ]);
   return events.map(e => ({
+    // Detail responses already carry their own previousEvents; keep those.
+    previousEvents: previousMap.get(e.id) ?? [],
     ...e,
     schedule: (() => {
       const picked = pickActiveScheduleForEvent(map.get(e.id) ?? []);

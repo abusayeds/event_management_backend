@@ -162,18 +162,42 @@ const getAcceptedConnections = async (
     OR: [{ requesterId: userId }, { receiverId: userId }],
   };
 
-  const [rows, total] = await Promise.all([
-    database.connection.findMany({
-      where,
-      select: connectionSelect,
-      skip,
-      take,
-      orderBy,
-    }),
-    database.connection.count({ where }),
-  ]);
+  // A pair of users can end up with two accepted rows (one in each
+  // direction). Show each person only once, so this list and its total
+  // match the share-with-connections list.
+  const rows = await database.connection.findMany({
+    where,
+    select: connectionSelect,
+    orderBy,
+  });
 
-  return createPaginationResult(rows as IConnection[], total, pagination);
+  const seenPeers = new Set<string>();
+  const uniqueRows = rows.filter(row => {
+    const peerId = row.requesterId === userId ? row.receiverId : row.requesterId;
+    if (seenPeers.has(peerId)) return false;
+    seenPeers.add(peerId);
+    return true;
+  });
+
+  return createPaginationResult(
+    uniqueRows.slice(skip, skip + take) as IConnection[],
+    uniqueRows.length,
+    pagination
+  );
+};
+
+/** Cancel every accepted connection row between two users (unfriend). */
+const cancelAcceptedConnectionsBetween = async (userAId: string, userBId: string) => {
+  return database.connection.updateMany({
+    where: {
+      status: ConnectionStatus.ACCEPTED,
+      OR: [
+        { requesterId: userAId, receiverId: userBId },
+        { requesterId: userBId, receiverId: userAId },
+      ],
+    },
+    data: { status: ConnectionStatus.CANCELED },
+  });
 };
 
 const getConnectionSuggestions = async (
@@ -291,5 +315,6 @@ export const ConnectionRepository = {
   getReceivedPendingRequests,
   getSentPendingRequests,
   getAcceptedConnections,
+  cancelAcceptedConnectionsBetween,
   getConnectionSuggestions,
 };

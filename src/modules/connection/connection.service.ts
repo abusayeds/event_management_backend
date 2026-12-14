@@ -217,9 +217,18 @@ const removeConnection = async (connectionId: string, userId: string) => {
   }
 
   // Step:5 Mark accepted connection as canceled (unfriend flow).
-  return ConnectionRepository.updateConnection(connectionId, {
+  const updated = await ConnectionRepository.updateConnection(connectionId, {
     status: ConnectionStatus.CANCELED,
   });
+
+  // Step:6 Also cancel any duplicate accepted row between the same two
+  // users, so the person really disappears from both connection lists.
+  await ConnectionRepository.cancelAcceptedConnectionsBetween(
+    connection.requesterId,
+    connection.receiverId
+  );
+
+  return updated;
 };
 
 export const ConnectionService = {
