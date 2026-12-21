@@ -130,6 +130,10 @@ export interface IUpdateEventPayload {
 export interface IEventFilters {
   eventName?: string;
   filterType?: EventScheduleListScope;
+  /** Events whose program belongs to this subcategory (Categories drill-down). */
+  subcategoryId?: string;
+  /** Events of this program (last level of the Categories drill-down). */
+  programId?: string;
 }
 
 /** Home feed + global search: single program/location/type plus price, category, text. */

@@ -903,6 +903,12 @@ const getEvents = async (
     where.eventName = { contains: filters.eventName, mode: 'insensitive' };
   }
 
+  if (filters.programId?.trim()) {
+    where.programId = filters.programId.trim();
+  } else if (filters.subcategoryId?.trim()) {
+    where.program = { subcategoryId: filters.subcategoryId.trim(), isDeleted: false };
+  }
+
   const sessionParts: Prisma.EventScheduleWhereInput[] = [];
   const now = new Date();
   if (filters.filterType) {

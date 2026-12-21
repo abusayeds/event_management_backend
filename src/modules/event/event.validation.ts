@@ -243,6 +243,8 @@ const getEventsValidationSchema = z.object({
   query: z.object({
     eventName: z.string().optional(),
     filterType: z.enum(['today', 'upcoming', 'history']).optional(),
+    subcategoryId: z.string().trim().min(1).max(64).optional(),
+    programId: z.string().trim().min(1).max(64).optional(),
     page: z.coerce.number().int().min(1).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
     sortBy: z.string().optional(),

@@ -53,6 +53,9 @@ router.get(
   EventController.getEventsByFamilyMember
 );
 
+// Year of the family's first event, for the calendar's year list.
+router.get('/feed/family-first-year', asUser, EventController.getFamilyFirstEventYear);
+
 router.get(
   '/feed/mine',
   asUser,

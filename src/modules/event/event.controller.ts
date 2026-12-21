@@ -53,7 +53,7 @@ const getGroupOptions = asyncHandler(async (_req: AuthenticatedRequest, res: Res
 
 // GET /events
 const getEvents = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-  const filters = pick(req.query, ['eventName', 'filterType']);
+  const filters = pick(req.query, ['eventName', 'filterType', 'subcategoryId', 'programId']);
   const options = pick(req.query, ['page', 'limit', 'sortBy', 'sortOrder']);
 
   const role = req.user!.role as UserRole;
@@ -325,7 +325,19 @@ const deleteEvent = asyncHandler(async (req: AuthenticatedRequest, res: Response
   });
 });
 
+// GET /events/feed/family-first-year
+const getFamilyFirstEventYear = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const result = await EventService.getFamilyFirstEventYear(req.user!.userId);
+  apiResponse(res, {
+    success: true,
+    statusCode: StatusCodes.OK,
+    message: 'Family first event year fetched successfully.',
+    data: result,
+  });
+});
+
 export const EventController = {
+  getFamilyFirstEventYear,
   createEvent,
   getGroupOptions,
   getEvents,

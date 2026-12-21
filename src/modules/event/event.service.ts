@@ -611,7 +611,50 @@ const deleteEvent = async (eventId: string, userId: string, role: UserRole) => {
   return EventRepository.softDeleteEvent(eventId);
 };
 
+/**
+ * Year of the first event of the viewer's family (the viewer plus everyone in
+ * any family they belong to): the earliest published event registration date
+ * or home-event start. Null when the family has no events yet. The app's
+ * calendar year list runs from this year to the current year + 10.
+ */
+const getFamilyFirstEventYear = async (viewerId: string) => {
+  const memberships = await database.familyMember.findMany({
+    where: { userId: viewerId, family: { isDeleted: false } },
+    select: { familyId: true },
+  });
+  const familyIds = memberships.map(m => m.familyId);
+  const members = familyIds.length
+    ? await database.familyMember.findMany({
+        where: { familyId: { in: familyIds }, family: { isDeleted: false } },
+        select: { userId: true },
+      })
+    : [];
+  const userIds = [...new Set([viewerId, ...members.map(m => m.userId)])];
+
+  const [firstSchedule, firstHomeEvent] = await Promise.all([
+    database.eventSchedule.findFirst({
+      where: {
+        event: { creatorId: { in: userIds }, isDeleted: false, deletedAt: null },
+      },
+      orderBy: { registrationDate: 'asc' },
+      select: { registrationDate: true },
+    }),
+    database.homeEvent.findFirst({
+      where: { createdById: { in: userIds } },
+      orderBy: { startsAt: 'asc' },
+      select: { startsAt: true },
+    }),
+  ]);
+
+  const dates = [firstSchedule?.registrationDate, firstHomeEvent?.startsAt].filter(
+    (d): d is Date => d instanceof Date
+  );
+  if (dates.length === 0) return { firstYear: null };
+  return { firstYear: Math.min(...dates.map(d => d.getUTCFullYear())) };
+};
+
 export const EventService = {
+  getFamilyFirstEventYear,
   createEvent,
   getEvents,
   getUpcomingEvents,
