@@ -68,8 +68,18 @@ const updateOwnerIndependentStatus = z.object({
   }),
 });
 
+// Add existing connections to a family
+const addConnectionsToFamily = z.object({
+  body: z.object({
+    familyId: z.string().min(1, 'familyId is required'),
+    userIds: z.array(z.string().min(1)).min(1, 'Select at least one connection').max(50),
+    relationShip: z.nativeEnum(FamilyRelationShip).optional(),
+  }),
+});
+
 export const FamilyMemberValidation = {
   addFamilyMember,
+  addConnectionsToFamily,
   getFamilyMembersByFamilyId,
   removeFamilyMember,
   addFamilyOwner,

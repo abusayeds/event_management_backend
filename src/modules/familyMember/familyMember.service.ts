@@ -1,6 +1,10 @@
 import bcrypt from 'bcryptjs';
 import { StatusCodes } from 'http-status-codes';
-import { FamilyRole } from '../../../prisma/generated/enums';
+import {
+  ConnectionStatus,
+  FamilyRelationShip,
+  FamilyRole,
+} from '../../../prisma/generated/enums';
 import { database } from '../../config/database';
 import { PaginationOptions } from '../../interfaces';
 import ApiError from '../../utils/apiError';
@@ -234,8 +238,82 @@ const updateOwnerIndependentStatus = async (
   });
 };
 
+/**
+ * Add existing users (the owner's accepted connections) to a family.
+ * Users who are already members are skipped, not treated as errors.
+ */
+const addConnectionsToFamily = async (
+  actorId: string,
+  payload: { familyId: string; userIds: string[]; relationShip?: FamilyRelationShip }
+) => {
+  const { familyId, relationShip } = payload;
+  const userIds = [...new Set(payload.userIds.map(id => id.trim()).filter(Boolean))].filter(
+    id => id !== actorId
+  );
+
+  // Step:1 Ensure family exists
+  const family = await FamilyRepository.getFamily(familyId);
+  if (!family) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Family not found.');
+  }
+
+  // Step:2 Only family owner can add members
+  const actorMembership = await FamilyMemberRepository.getFamilyMemberByFamilyAndUser(
+    familyId,
+    actorId
+  );
+  if (!actorMembership || actorMembership.role !== FamilyRole.OWNER) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Only family owner can add members.');
+  }
+  if (userIds.length === 0) {
+    throw new ApiError(StatusCodes.BAD_REQUEST, 'Select at least one connection.');
+  }
+
+  // Step:3 Only accepted connections of the owner can be added
+  const connections = await database.connection.findMany({
+    where: {
+      status: ConnectionStatus.ACCEPTED,
+      OR: [
+        { requesterId: actorId, receiverId: { in: userIds } },
+        { receiverId: actorId, requesterId: { in: userIds } },
+      ],
+    },
+    select: { requesterId: true, receiverId: true },
+  });
+  const connected = new Set(
+    connections.map(c => (c.requesterId === actorId ? c.receiverId : c.requesterId))
+  );
+  const notConnected = userIds.filter(id => !connected.has(id));
+  if (notConnected.length > 0) {
+    throw new ApiError(StatusCodes.BAD_REQUEST, 'You can only add your connections.');
+  }
+
+  // Step:4 Skip people who are already in this family
+  const existing = await database.familyMember.findMany({
+    where: { familyId, userId: { in: userIds } },
+    select: { userId: true },
+  });
+  const existingIds = new Set(existing.map(m => m.userId));
+  const toAdd = userIds.filter(id => !existingIds.has(id));
+
+  if (toAdd.length > 0) {
+    await database.familyMember.createMany({
+      data: toAdd.map(userId => ({
+        familyId,
+        userId,
+        role: FamilyRole.MEMBER,
+        relationShip: relationShip ?? FamilyRelationShip.Other,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  return { added: toAdd, alreadyMembers: [...existingIds] };
+};
+
 export const FamilyMemberService = {
   addFamilyMember,
+  addConnectionsToFamily,
   getFamilyMembersByFamilyId,
   removeFamilyMember,
   addFamilyOwner,

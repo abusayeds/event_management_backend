@@ -94,8 +94,25 @@ const updateOwnerIndependentStatus = asyncHandler(
   }
 );
 
+// Add the owner's existing connections to a family
+const addConnectionsToFamily = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const actorId = req.user!.userId;
+  const result = await FamilyMemberService.addConnectionsToFamily(actorId, req.body);
+
+  apiResponse(res, {
+    success: true,
+    statusCode: StatusCodes.CREATED,
+    message:
+      result.added.length > 0
+        ? `${result.added.length} member(s) added to the family.`
+        : 'Selected connections are already in this family.',
+    data: result,
+  });
+});
+
 export const FamilyMemberController = {
   addFamilyMember,
+  addConnectionsToFamily,
   getFamilyMembersByFamilyId,
   removeFamilyMember,
   addFamilyOwner,

@@ -10,7 +10,8 @@ const createHomeEventZodSchema = z.object({
   body: z
     .object({
       title: z.string().trim().min(1, 'Title is required'),
-      location: z.string().trim().min(1, 'Location is required'),
+      // Optional: only title, member and start/end are required.
+      location: z.string().trim().optional().default(''),
       member: z.string().trim().min(1).optional(),
       startsAt: z.string().refine(val => !isNaN(Date.parse(val)), 'startsAt must be a valid date'),
       endsAt: z.string().refine(val => !isNaN(Date.parse(val)), 'endsAt must be a valid date'),
@@ -28,7 +29,7 @@ const updateHomeEventZodSchema = z.object({
   body: z
     .object({
       title: z.string().trim().min(1).optional(),
-      location: z.string().trim().min(1).optional(),
+      location: z.string().trim().optional(),
       member: z.string().trim().min(1).optional(),
       startsAt: z
         .string()

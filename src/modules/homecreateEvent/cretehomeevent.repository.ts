@@ -23,7 +23,7 @@ const create = async (createdById: string, payload: ICreateHomeEventPayload) => 
   return homeEventModel().create({
     data: {
       title: payload.title,
-      location: payload.location,
+      location: payload.location ?? '',
       member: payload.member || null,
       startsAt: new Date(payload.startsAt),
       endsAt: new Date(payload.endsAt),

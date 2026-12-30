@@ -31,7 +31,7 @@ export interface IHomeEvent {
 /** Payload coming from the client (dates as ISO strings over HTTP). */
 export interface ICreateHomeEventPayload {
   title: string;
-  location: string;
+  location?: string;
   member: string;
   startsAt: string;
   endsAt: string;

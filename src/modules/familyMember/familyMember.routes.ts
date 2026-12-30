@@ -14,6 +14,13 @@ router.post(
   FamilyMemberController.addFamilyMember
 );
 
+router.post(
+  '/add-connections',
+  auth(UserRole.ADMIN, UserRole.USER),
+  validateRequest(FamilyMemberValidation.addConnectionsToFamily),
+  FamilyMemberController.addConnectionsToFamily
+);
+
 router.get(
   '/family/:familyId',
   auth(UserRole.ADMIN, UserRole.USER),
