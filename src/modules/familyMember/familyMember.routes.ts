@@ -43,6 +43,13 @@ router.patch(
 );
 
 router.patch(
+  '/transfer-ownership',
+  auth(UserRole.ADMIN, UserRole.USER),
+  validateRequest(FamilyMemberValidation.addFamilyOwner),
+  FamilyMemberController.transferFamilyOwnership
+);
+
+router.patch(
   '/family/:familyId/owner-independent',
   auth(UserRole.ADMIN, UserRole.USER),
   validateRequest(FamilyMemberValidation.updateOwnerIndependentStatus),

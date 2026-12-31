@@ -8,6 +8,9 @@ export interface IConnectionUser {
   lastName: string;
   email: string;
   profilePicture?: string | null;
+  accountId?: string;
+  phoneNumber?: string | null;
+  contributionScore?: number;
 }
 
 export interface IConnection {

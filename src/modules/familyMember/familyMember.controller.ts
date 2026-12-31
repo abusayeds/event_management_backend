@@ -54,7 +54,9 @@ const removeFamilyMember = asyncHandler(async (req: AuthenticatedRequest, res: R
   apiResponse(res, {
     success: true,
     statusCode: StatusCodes.OK,
-    message: 'Family member removed successfully.',
+    message: result.demotedToMember
+      ? 'Owner moved back to member.'
+      : 'Family member removed successfully.',
     data: result,
   });
 });
@@ -67,6 +69,18 @@ const addFamilyOwner = asyncHandler(async (req: AuthenticatedRequest, res: Respo
     success: true,
     statusCode: StatusCodes.OK,
     message: 'Family owner added successfully.',
+    data: result,
+  });
+});
+
+const transferFamilyOwnership = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const actorId = req.user!.userId;
+  const result = await FamilyMemberService.transferFamilyOwnership(actorId, req.body);
+
+  apiResponse(res, {
+    success: true,
+    statusCode: StatusCodes.OK,
+    message: 'Family ownership transferred successfully.',
     data: result,
   });
 });
@@ -116,5 +130,6 @@ export const FamilyMemberController = {
   getFamilyMembersByFamilyId,
   removeFamilyMember,
   addFamilyOwner,
+  transferFamilyOwnership,
   updateOwnerIndependentStatus,
 };

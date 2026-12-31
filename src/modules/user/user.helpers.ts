@@ -17,7 +17,9 @@ export const createUsernameBase = (payload: ICreateUserPayload): string => {
   const firstName = payload.firstName?.trim().toLowerCase() || '';
   const lastName = payload.lastName?.trim().toLowerCase() || '';
   const emailPrefix = payload.email?.split('@')[0]?.toLowerCase() || 'user';
-  const base = normalizeUsername(`${firstName}${lastName}`) || normalizeUsername(emailPrefix);
+  // Default public display name: first.last (shown in the app as @first.last)
+  const joined = [firstName, lastName].map(normalizeUsername).filter(Boolean).join('.');
+  const base = joined || normalizeUsername(emailPrefix);
 
   return base || 'user';
 };

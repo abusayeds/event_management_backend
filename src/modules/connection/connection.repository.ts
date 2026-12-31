@@ -16,6 +16,9 @@ const connectionUserSelect = {
   lastName: true,
   email: true,
   profilePicture: true,
+  accountId: true,
+  phoneNumber: true,
+  contributionScore: true,
 };
 
 export const connectionSelect = {

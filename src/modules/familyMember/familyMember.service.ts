@@ -86,7 +86,8 @@ const addFamilyMember = async (actorId: string, payload: IAddFamilyMemberWithUse
     });
 
     return { familyMember, user: createdUser };
-  });
+    // A slow database link must not abort the member creation (P2028).
+  }, { maxWait: 10000, timeout: 20000 });
 
   return result;
 };
@@ -149,8 +150,59 @@ const removeFamilyMember = async (actorId: string, familyId: string, userId: str
     throw new ApiError(StatusCodes.NOT_FOUND, 'Family member not found.');
   }
 
-  // Step:5 Remove family member from database
-  return FamilyMemberRepository.removeFamilyMember(familyId, userId);
+  // Step:5 Deleting an owner only moves them back to the member list
+  if (targetMembership.role === FamilyRole.OWNER) {
+    await FamilyMemberRepository.updateMemberRole(familyId, userId, FamilyRole.MEMBER);
+    return { demotedToMember: true, userId };
+  }
+
+  // Step:6 Remove family member from database
+  await FamilyMemberRepository.removeFamilyMember(familyId, userId);
+  return { demotedToMember: false, userId };
+};
+
+/**
+ * Transfer ownership: the chosen member becomes OWNER and the current owner
+ * goes back to MEMBER, all in one transaction.
+ */
+const transferFamilyOwnership = async (actorId: string, payload: IAddFamilyOwnerPayload) => {
+  const { familyId, newOwnerUserId } = payload;
+
+  const family = await FamilyRepository.getFamily(familyId);
+  if (!family) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Family not found.');
+  }
+  const actorMembership = await FamilyMemberRepository.getFamilyMemberByFamilyAndUser(
+    familyId,
+    actorId
+  );
+  if (!actorMembership || actorMembership.role !== FamilyRole.OWNER) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Only a family owner can transfer ownership.');
+  }
+  if (actorId === newOwnerUserId) {
+    throw new ApiError(StatusCodes.BAD_REQUEST, 'You are already the owner.');
+  }
+  const target = await FamilyMemberRepository.getFamilyMemberByFamilyAndUser(
+    familyId,
+    newOwnerUserId
+  );
+  if (!target) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Target user is not a family member.');
+  }
+
+  await database.$transaction([
+    database.familyMember.updateMany({
+      where: { familyId, userId: newOwnerUserId },
+      data: { role: FamilyRole.OWNER },
+    }),
+    database.familyMember.updateMany({
+      where: { familyId, userId: actorId },
+      data: { role: FamilyRole.MEMBER },
+    }),
+    database.family.update({ where: { id: familyId }, data: { createdBy: newOwnerUserId } }),
+  ]);
+
+  return { previousOwnerUserId: actorId, newOwnerUserId };
 };
 
 const addFamilyOwner = async (actorId: string, payload: IAddFamilyOwnerPayload) => {
@@ -317,5 +369,6 @@ export const FamilyMemberService = {
   getFamilyMembersByFamilyId,
   removeFamilyMember,
   addFamilyOwner,
+  transferFamilyOwnership,
   updateOwnerIndependentStatus,
 };

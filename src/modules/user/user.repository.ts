@@ -362,7 +362,7 @@ const isUserExists = async (id: string): Promise<boolean> => {
 /**
  * Returns the number of events a user has created and the number of edits
  * they have made (each EditLog row = one edit action).
- * totalContribution = createdCount + editedCount
+ * totalContribution = createdCount * 3 + editedCount * 1
  */
 const getContributionCounts = async (
   userId: string
@@ -371,7 +371,8 @@ const getContributionCounts = async (
     database.event.count({ where: { creatorId: userId, isDeleted: false } }),
     database.editLog.count({ where: { editorId: userId } }),
   ]);
-  return { createdCount, editedCount, totalContribution: createdCount + editedCount };
+  // Client rule: create event = +3, update event = +1
+  return { createdCount, editedCount, totalContribution: createdCount * 3 + editedCount };
 };
 
 const incrementContributionScore = async (userId: string, delta: number) => {

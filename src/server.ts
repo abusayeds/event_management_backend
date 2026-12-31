@@ -13,6 +13,7 @@ import { migrateImagesToS3 } from './scripts/migrateImagesToS3';
 import { seedDefaultProfilePicture } from './scripts/seedDefaultProfilePicture';
 import { seedReferenceCatalog } from './scripts/seedReferenceCatalog';
 import { seedDefaultUsers } from './scripts/userSeeder';
+import { syncAllContributionScores } from './modules/user/contributionReward';
 import { initializeSocket } from './socket';
 import { repairCategoryImages } from './utils/repairCategoryImages';
 
@@ -285,6 +286,15 @@ async function main() {
     // Step 1.5: Seed default users on startup (idempotent)
     logger.info(colors.cyan('👥 [1.5/5] Seeding default users...'));
     await seedDefaultUsers();
+
+    // Step 1.55: Keep stored contribution scores in line with the +3 create / +1 update rule
+    try {
+      await syncAllContributionScores();
+      logger.info(colors.green('   ✅ Contribution scores synced'));
+    } catch (error) {
+      logger.warn(colors.yellow('   ⚠️  Contribution score sync skipped.'));
+      logger.warn(error);
+    }
 
     // Step 1.6: Seed the reference catalog on startup (idempotent)
     logger.info(colors.cyan('📚 [1.6/5] Seeding reference catalog...'));

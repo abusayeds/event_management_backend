@@ -608,7 +608,9 @@ const deleteEvent = async (eventId: string, userId: string, role: UserRole) => {
       'Only the event creator or an admin can delete this event.'
     );
   }
-  return EventRepository.softDeleteEvent(eventId);
+  const deleted = await EventRepository.softDeleteEvent(eventId);
+  await rewardUserContribution(existing.creatorId, 0);
+  return deleted;
 };
 
 /**

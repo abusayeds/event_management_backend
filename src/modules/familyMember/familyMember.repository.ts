@@ -95,6 +95,8 @@ const getFamilyMembersByFamilyId = async (
             username: true,
             email: true,
             profilePicture: true,
+            phoneNumber: true,
+            accountId: true,
           },
         },
       },
