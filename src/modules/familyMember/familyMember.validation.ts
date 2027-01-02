@@ -27,7 +27,9 @@ const addFamilyMember = z.object({
     state: z.string().trim().min(1, 'state is required'),
     city: z.string().trim().min(1, 'city is required'),
     email: z.string().email('Invalid email address'),
-    password: strongPasswordSchema,
+    // Only needed for a separate family account; otherwise the server
+    // sets a random one (the member signs in after the account is activated).
+    password: strongPasswordSchema.optional(),
     relationShip: z.nativeEnum(FamilyRelationShip),
     skills: z.array(z.string()).optional(),
     role: z.enum(Object.values(FamilyRole) as [string, ...string[]]).optional(),

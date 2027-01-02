@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { StatusCodes } from 'http-status-codes';
 import {
   ConnectionStatus,
@@ -45,8 +46,15 @@ const addFamilyMember = async (actorId: string, payload: IAddFamilyMemberWithUse
   }
 
   // Step:4 Prepare all non-DB work before the transaction (username/accountId generation, hashing)
+  // No password when the member has no separate account yet: use a random
+  // strong one so the account cannot be signed in to until it is set.
+  const password =
+    userPayload.password && userPayload.password.length > 0
+      ? userPayload.password
+      : `Fm${crypto.randomBytes(12).toString('hex')}!9a`;
   const preparedPayload = await prepareCreateUserPayload({
     ...userPayload,
+    password,
     email: normalizedEmail,
     hasSeparateAccount: false,
     isEmailVerified: true,
